@@ -1,0 +1,374 @@
+                 
+
+                                                             
+                                                             
+                                                             
+                                                
+                                                 
+
+                                  
+
+                                                                    
+                                                                    
+                                                                     
+                               
+
+                                                                   
+                                                          
+                                                                 
+                                        
+
+                                                                 
+                                                           
+                                                                     
+    
+
+  
+
+;;;; Sparse flat form support for interpolation and gcd.
+
+;; [scmutils-lispkit] stripped MIT declare form
+
+
+;;; These algorithms work on the termlists of the flat multivariate
+;;; polynomial form that is defined in the file fpf.  A flat sparse
+;;; polynomial is a list of terms, each of which is the cons of an
+;;; exponent list and a coefficient.  This package uses this format,
+;;; but attempts to stand on its own: it does not use the fpf:xxx
+;;; definitions.  This produces redundant code, but it is easier to
+;;; work with the independent mechanism this way.
+
+
+(define (sparse-exponents term) (car term))
+(define (sparse-coefficient term) (cdr term))
+(define (sparse-term exponents coefficient)
+  (cons exponents coefficient))
+
+(define (sparse-constant-term? term)
+  (for-all? (sparse-exponents term) zero?))
+
+(define (sparse-univariate? p)
+  (and (pair? p)
+       (fix:= (length (sparse-exponents (car p)))
+	      1)))
+
+(define (sparse-constant? p)
+  (and (fix:= (length p) 1)
+       (sparse-constant-term? (car p))))
+
+(define (sparse-one-term? t)
+  (and (sparse-constant-term? t)
+       (= (sparse-coefficient t) 1)))
+
+(define (sparse-one? p)
+  (and (sparse-constant? p)
+       (= (sparse-coefficient (car p)) 1)))
+
+(define (sparse-zero? p)
+  (null? p))
+
+(define (sparse-zero-term? t)
+  (and (sparse-constant-term? t)
+       (= (sparse-coefficient t) 0)))
+
+(define (sparse-constant-term arity-n constant)
+  (sparse-term (make-list arity-n 0) constant))
+
+(define (sparse-one arity-n)
+  (list (sparse-constant-term arity-n 1)))
+
+
+(define (sparse-identity-term arity-n varnum)
+  (sparse-term (generate-list arity-n
+			      (lambda (i)
+				(if (fix:= i varnum) 1 0)))
+	       1))
+
+(define (sparse-linear arity-n varnum root)
+  (if (zero? root)
+      (list (sparse-identity-term arity-n varnum))
+      (list (sparse-identity-term arity-n varnum)
+	    (sparse-constant-term arity-n (- root)))))
+
+
+(define (sparse-term-> t1 t2)
+  (sparse:>exponents? (sparse-exponents t1)
+		      (sparse-exponents t2)))
+
+
+;;; Graded Lexicographical Order
+
+(define (sparse:>exponents? fs1 fs2)
+  (let ((o1 (reduce fix:+ 0 fs1))
+	(o2 (reduce fix:+ 0 fs2)))
+    (cond ((fix:> o1 o2) #t)
+	  ((fix:< o1 o2) #f)
+	  (else
+	   (let lp ((l1 fs1) (l2 fs2))
+	     (cond ((null? l1) #f)
+		   ((null? l2) #t)
+		   ((fix:> (car l1) (car l2)) #t)
+		   ((fix:< (car l1) (car l2)) #f)
+		   (else (lp (cdr l1) (cdr l2)))))))))
+
+  
+                         
+
+                                    
+                             
+                         
+                  
+                                 
+                                 
+                                   
+  
+
+(define (sparse-normalize poly term)
+  (if (or (and (number? term) (= term 1))
+	  (sparse-one-term? term))
+      poly
+      (map (lambda (pterm)
+	     (sparse-term
+	      (map - (sparse-exponents pterm) (sparse-exponents term))
+	      (/ (sparse-coefficient pterm) (sparse-coefficient term))))
+	   poly)))
+
+(define (sparse-scale poly term)
+  (if (or (and (number? term) (= term 1))
+	  (sparse-one-term? term))
+      poly
+      (map (lambda (pterm)
+	     (sparse-term
+	      (map + (sparse-exponents pterm) (sparse-exponents term))
+	      (* (sparse-coefficient pterm) (sparse-coefficient term))))
+	   poly)))
+
+(define (sparse-negate-term t)
+  (sparse-term (sparse-exponents t) (- (sparse-coefficient t))))
+
+(define (sparse-add xlist ylist)
+  (let tloop ((xlist xlist) (ylist ylist))
+    (cond ((null? xlist) ylist)
+	  ((null? ylist) xlist)
+	  (else
+	   (let ((e1 (sparse-exponents (car xlist)))
+		 (e2 (sparse-exponents (car ylist))))
+	     (cond ((simple:equal? e1 e2)
+		    (let ((ncoeff (+ (sparse-coefficient (car xlist))
+				     (sparse-coefficient (car ylist)))))
+		      (if (= ncoeff 0)
+			  (tloop (cdr xlist) (cdr ylist))
+			  (cons (sparse-term e1 ncoeff)
+				(tloop (cdr xlist) (cdr ylist))))))
+		   ((sparse:>exponents? e1 e2)
+		    (cons (car xlist) (tloop (cdr xlist) ylist)))
+		   (else
+		    (cons (car ylist) (tloop xlist (cdr ylist))))))))))
+
+(define (sparse-multiply xlist ylist)
+  (let lp ((xlist xlist))
+    (if (null? xlist)
+	'()
+	(sparse-add (sparse-multiply-term (car xlist) ylist)
+		    (lp (cdr xlist))))))
+
+(define (sparse-multiply-term t x)
+  (let ((exponents (sparse-exponents t))
+	(coeff (sparse-coefficient t)))
+    (map (lambda (term)
+	   (sparse-term (map + exponents (sparse-exponents term))
+			(* coeff (sparse-coefficient term))))
+	 x)))
+
+(define (sparse-abs p)
+  (if (null? p)
+      '()
+      (if (let ((c (sparse-coefficient (car p))))
+	    (and (real? c) (< c 0)))
+	  (map (lambda (term)
+		 (sparse-term (sparse-exponents term)
+			      (- (sparse-coefficient term))))
+	       p)
+	  p)))
+
+(define (sparse-divide numerator-terms denominator-terms cont)
+  (let ((dexps (sparse-exponents (car denominator-terms)))
+	(dcoef (sparse-coefficient (car denominator-terms))))
+    (define (dloop nterms cont)
+      (if (null? nterms)
+	  (cont '() '())
+	  (let ((nexps (sparse-exponents (car nterms)))
+		(ncoef (sparse-coefficient (car nterms))))
+	    (cond ((&and (map >= nexps dexps)) ;monomial-divisible?
+		   (let ((qt (sparse-term (map - nexps dexps)
+					  (/ ncoef dcoef))))
+		     (dloop
+		      (sparse-add (cdr nterms)
+		        (sparse-multiply-term (sparse-negate-term qt)
+			  (cdr denominator-terms)))
+		      (lambda (q r)
+			(cont (sparse-add (list qt) q) r)))))
+		  (else
+		   (dloop (cdr nterms)
+			  (lambda (q r)
+			    (cont q
+				  (sparse-add (list (car nterms))
+						    r)))))))))
+    (dloop numerator-terms cont)))
+
+
+(define (sparse-divisible? n d)
+  (null? (sparse-divide n d (lambda (q r) r))))
+
+  
+                                                          
+                                                                   
+
+                                                
+
+                            
+                                           
+                                            
+                                                    
+                                                
+
+                               
+                                          
+                                                    
+                                                                    
+                                                                     
+                                                                  
+                                                                
+                                         
+                                                
+               
+                                                     
+                                                      
+      
+             
+                                        
+                                               
+                                          
+                                                               
+               
+                                                   
+         
+          
+             
+                                                    
+  
+
+(define (fpf:->sparse p)
+  (fpf:terms p))
+
+  
+                           
+                                                  
+                                           
+                                            
+                                       
+                         
+                          
+                                  
+                            
+               
+                     
+                      
+                                                
+                                                       
+               
+                                        
+  
+
+;;; Evaluation of polynomials at argument lists.
+
+(define (sparse-evaluate p x)
+  (if (null? p)
+      0
+      (begin
+	(assert (fix:= (length x)
+		       (length (sparse-exponents (car p)))))
+	(apply +
+	       (map (lambda (term)
+		      (* (sparse-coefficient term)
+			 (apply *
+				(map expt
+				     x
+				     (sparse-exponents term)))))
+		    p)))))
+
+
+;;; If x is smaller than the arity of p then the last vars are filled
+;;; in by components of x, making a polynomial of lesser arity.
+
+(define (sparse-evaluate> p x)
+  (if (or (null? x) (null? p))
+      p
+      (let* ((n (length x))
+	     (arity (length (sparse-exponents (car p))))
+	     (narity (- arity n)))
+	(sparse-combine-like-terms
+	 (map (lambda (term)
+		(sparse-term (list-head (sparse-exponents term) narity)
+			     (* (sparse-coefficient term)
+				(apply *
+				       (map expt
+					    x
+					    (list-tail (sparse-exponents term)
+						       narity))))))
+	      p)))))
+
+  
+                 
+                  
+                                                            
+          
+                                                                    
+  
+
+(define (sparse-evaluate< p x)
+  (if (or (null? x) (null? p))
+      p
+      (let ((n (length x)))
+	(sparse-combine-like-terms
+	 (map (lambda (term)
+		(sparse-term (list-tail (sparse-exponents term) n)
+		  (* (sparse-coefficient term)
+		     (apply *
+			    (map expt
+				 x
+				 (list-head (sparse-exponents term)
+					    n))))))
+	      p)))))
+
+  
+                 
+                  
+                                                            
+          
+                                                                 
+  
+
+(define (sparse-combine-like-terms terms)
+  (sparse-merge-adjacent-terms (sort terms sparse-term->)))
+
+(define (sparse-merge-adjacent-terms terms)
+  (cond ((null? terms)
+	 '())
+	((null? (cdr terms))
+	 (if (= (sparse-coefficient (car terms)) 0)
+	     '()
+	     terms))
+	((simple:equal? (sparse-exponents (car terms))
+		        (sparse-exponents (cadr terms)))
+	 (let ((coeff (+ (sparse-coefficient (car terms))
+			 (sparse-coefficient (cadr terms)))))
+	   (if (= coeff 0)
+	       (sparse-merge-adjacent-terms (cddr terms))
+	       (sparse-merge-adjacent-terms
+		(cons (sparse-term (sparse-exponents (car terms))
+				   coeff)
+		      (cddr terms))))))
+	(else
+	 (cons (car terms)
+	       (sparse-merge-adjacent-terms (cdr terms))))))

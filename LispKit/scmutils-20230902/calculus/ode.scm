@@ -1,0 +1,53 @@
+                 
+
+                                                             
+                                                             
+                                                             
+                                                
+                                                 
+
+                                  
+
+                                                                    
+                                                                    
+                                                                     
+                               
+
+                                                                   
+                                                          
+                                                                 
+                                        
+
+                                                                 
+                                                           
+                                                                     
+    
+
+  
+
+  
+                                                              
+                                                                
+                               
+
+                                    
+                                         
+
+                                  
+
+                                                                    
+                                                                 
+             
+
+                                                               
+                                                       
+
+                                                           
+                            
+  
+
+(define (Lie-D R)
+  (define (the-LD F) (* (D F) R))
+  (make-operator the-LD `(Lie-D ,R)))
+
+    

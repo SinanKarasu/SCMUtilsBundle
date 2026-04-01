@@ -1,0 +1,389 @@
+                 
+
+                                                             
+                                                             
+                                                             
+                                                
+                                                 
+
+                                  
+
+                                                                    
+                                                                    
+                                                                     
+                               
+
+                                                                   
+                                                          
+                                                                 
+                                        
+
+                                                                 
+                                                           
+                                                                     
+    
+
+  
+
+  
+                         
+                              
+                   
+                          
+                         
+              
+                                  
+                             
+         
+  
+
+(define (Lie-derivative X)
+  (cond ((function? X)			;compatability with SICM Hamiltonian
+	 (make-operator
+	  (lambda (F)
+	    ;(assert (function? F))
+	    (Poisson-bracket F X))
+	  `(Lie-derivative ,X)))
+	((vector-field? X)
+	 (make-operator
+	  (lambda (Y)
+	    (cond
+	     ((function? Y) (X Y))
+	     ((vector-field? Y) (commutator X Y))
+	     ((form-field? Y)		; Hawking & Ellis p.29
+	      (let ((k (get-rank Y)))
+		(procedure->nform-field
+		 (lambda vectors
+		   (assert (= k (length vectors)))
+		   (- ((Lie-derivative X) (apply Y vectors))
+		      (sigma (lambda (i)
+			       (apply Y
+				      (list-with-substituted-coord vectors i
+					  ((Lie-derivative X)
+					   (list-ref vectors i)))))
+			     0 (- k 1))))
+		 k
+		 `((Lie-derivative ,(diffop-name X))
+		   ,(diffop-name Y)))))
+	     ((structure? Y)
+	      (s:map/r (Lie-derivative X) Y))
+	     (else
+	      (error "Bad argument -- Lie-derivative"))))
+	  `(Lie-derivative ,X)))
+	(else
+	 (error "Bad vector field -- Lie-derivative"))))
+
+  
+                                           
+
+                                                            
+
+                                                 
+
+                                                                 
+
+
+                                           
+                                           
+                                           
+
+                                            
+                                            
+                                            
+                                            
+
+                                            
+
+                 
+                                          
+
+                                               
+                                       
+          
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                 
+  
+
+
+                                       
+                                  
+                    
+                                       
+          
+ 
+  
+
+                                         
+                                    
+                                               
+                                       
+          
+ 
+  
+  
+
+  
+                                        
+
+                                                        
+
+                                            
+                                            
+
+                                            
+
+                 
+                                       
+
+                                               
+                                      
+          
+                                            
+                                            
+                                            
+                                            
+                                               
+                                               
+                                               
+                                                
+  
+
+
+                                                             
+
+                                                                   
+                              
+                                                                
+                     
+                                                      
+                                                      
+
+                                     
+
+
+       
+
+                                 
+
+                                                                  
+
+                                                                   
+
+                                                                    
+                                                 
+                                   
+                  
+                                                     
+                                                               
+               
+
+                                                             
+                                                      
+
+
+                  
+                                
+                            
+                 
+                                         
+                                
+                       
+                                     
+                                         
+              
+               
+
+                                            
+                                             
+          
+ 
+  
+                 
+  
+
+  
+                                                   
+
+                                            
+
+                                            
+
+                           
+
+                                   
+         
+
+
+                                                 
+
+
+                                                
+                                                
+
+                                    
+                                                                
+                                                    
+
+                            
+
+                                  
+                                                         
+                                                           
+        
+ 
+  
+
+  
+                                                          
+
+                                            
+
+                                            
+
+                           
+
+           
+                           
+
+                       
+           
+         
+                         
+                                 
+
+                             
+                             
+                                             
+
+                         
+                    
+
+                                                 
+
+
+                   
+                             
+                                        
+        
+                                                                                            
+                                                                                            
+                                                                                         
+                                                                                         
+                                                                                            
+                                                                                         
+                                                                                         
+                                                                                             
+
+
+                                     
+                                                                                            
+                                                                                            
+                                                                                         
+                                                                                         
+                                                                                            
+                                                                                         
+                                                                                         
+                                                                                             
+
+
+                      
+                             
+                                        
+   
+                                         
+ 
+
+                      
+                                 
+                                                 
+       
+      
+                      
+   
+                                         
+ 
+
+                      
+                                                     
+    
+          
+             
+   
+                                         
+ 
+  
+
+  
+
+                                          
+
+                                            
+
+                                            
+
+                                                  
+
+
+                                                
+                                                
+
+                                    
+                                                                
+
+                                
+                                
+
+                                                    
+
+                     
+                                                          
+
+                            
+
+                                   
+                     
+                           
+                                            
+         
+
+          
+ 
+  
+
+                             
+
+                                                                          
+                                                     
+         
+
+          
+ 
+  
+
+                
+
+                                                          
+                                     
+         
+
+          
+          
+  
+
+  
