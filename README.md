@@ -41,3 +41,9 @@ cd ../swift-lispkit
 .build/debug/LispKitRepl -r Sources/LispKit/Resources --- \
   ../SCMUtilsBundle/Bootstrap/scmutils_lispkit_bootstrap.scm
 ```
+
+## License
+
+This bundle is distributed under GPLv3. It vendors MIT SCMUtils
+(`GPL-2.0-or-later`) and is intended to be consumed by the GPLv3
+`LispPadDev` app distribution.

@@ -1,2 +1,5 @@
 .DS_Store
+.build/
+.swiftpm/
+Package.resolved
 scripts/__pycache__/
